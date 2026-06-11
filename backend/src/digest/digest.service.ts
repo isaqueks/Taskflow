@@ -1,6 +1,13 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  OnModuleInit,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Cron } from '@nestjs/schedule';
+import { SchedulerRegistry } from '@nestjs/schedule';
+import { CronJob } from 'cron';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, SelectQueryBuilder } from 'typeorm';
 import { addDaysToYmd, ymdInTz } from '../common/utils/date.utils';
@@ -21,7 +28,7 @@ export interface SendNowResult {
 }
 
 @Injectable()
-export class DigestService {
+export class DigestService implements OnModuleInit {
   private readonly logger = new Logger(DigestService.name);
   private readonly tz: string;
   private readonly frontendUrl: string;
@@ -30,13 +37,21 @@ export class DigestService {
     @InjectRepository(User) private readonly usersRepository: Repository<User>,
     @InjectRepository(Task) private readonly tasksRepository: Repository<Task>,
     private readonly mailService: MailService,
+    private readonly schedulerRegistry: SchedulerRegistry,
     configService: ConfigService,
   ) {
     this.tz = configService.get<string>('APP_TZ') ?? 'America/Sao_Paulo';
     this.frontendUrl = configService.get<string>('FRONTEND_URL') ?? 'http://localhost:5173';
   }
 
-  @Cron('0 0 7 * * *', { timeZone: process.env.APP_TZ || 'America/Sao_Paulo' })
+  // Registrado em runtime (e não via @Cron) para o timezone vir do ConfigService:
+  // o decorator avaliaria process.env.APP_TZ antes do .env ser carregado.
+  onModuleInit(): void {
+    const job = new CronJob('0 0 7 * * *', () => void this.sendDailyDigests(), null, true, this.tz);
+    this.schedulerRegistry.addCronJob('daily-digest', job);
+    this.logger.log(`Digest diário agendado para 07:00 (${this.tz})`);
+  }
+
   async sendDailyDigests(): Promise<void> {
     if (!this.mailService.isConfigured) {
       this.logger.warn('Digest diário ignorado: SMTP não configurado');
@@ -104,7 +119,7 @@ export class DigestService {
       skipped: null,
       message:
         sent.length > 0
-          ? `${sent.length} e-mail(s) enviado(s) para ${user.email}`
+          ? `${sent.length === 1 ? '1 e-mail enviado' : `${sent.length} e-mails enviados`} para ${user.email}`
           : 'Não foi possível enviar os e-mails. Verifique os logs do servidor',
     };
   }

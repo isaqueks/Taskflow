@@ -85,13 +85,18 @@ export class TasksService {
     }
     if (query.backlog === 'true') {
       qb.andWhere('task.date IS NULL');
+    } else if (query.backlog === 'false') {
+      qb.andWhere('task.date IS NOT NULL');
     }
     if (query.overdue === 'true') {
       qb.andWhere('task.date < :today', { today: this.todayYmd() }).andWhere('task.completed = false');
+    } else if (query.overdue === 'false') {
+      qb.andWhere('NOT (task.date < :today AND task.completed = false)', { today: this.todayYmd() });
     }
     if (query.search) {
+      const escaped = query.search.replace(/[\\%_]/g, (c) => `\\${c}`);
       qb.andWhere('(task.name ILIKE :search OR task.description ILIKE :search)', {
-        search: `%${query.search}%`,
+        search: `%${escaped}%`,
       });
     }
 

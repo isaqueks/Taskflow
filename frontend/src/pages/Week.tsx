@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Button } from '../components/ui/Button'
 import { Checkbox } from '../components/ui/Checkbox'
@@ -11,6 +11,7 @@ import {
   CalendarDaysIcon,
   ChatIcon,
   CheckCircleIcon,
+  ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   InboxIcon,
@@ -178,7 +179,6 @@ function GridCell({
   target,
   tasks,
   isToday,
-  isBacklog,
   isDragOver,
   hasDrag,
   onDragOver,
@@ -192,7 +192,6 @@ function GridCell({
   target: CellTarget
   tasks: Task[]
   isToday: boolean
-  isBacklog: boolean
   isDragOver: boolean
   hasDrag: boolean
   onDragOver: () => void
@@ -203,7 +202,7 @@ function GridCell({
   onTaskDragStart: (task: Task) => void
   onTaskDragEnd: () => void
 }) {
-  const baseBg = isBacklog ? 'bg-violet-50/40' : isToday ? 'bg-indigo-50/30' : ''
+  const baseBg = isToday ? 'bg-indigo-50/30' : ''
   return (
     <div
       onDragOver={(e) => {
@@ -217,7 +216,7 @@ function GridCell({
         e.preventDefault()
         onDrop()
       }}
-      className={`group/cell relative min-h-[92px] border-l border-t border-slate-100 p-1.5 transition-colors ${baseBg} ${
+      className={`group/cell relative min-h-[132px] border-l border-t border-slate-100 p-1.5 transition-colors ${baseBg} ${
         isDragOver ? 'bg-indigo-50 outline-dashed outline-2 -outline-offset-2 outline-indigo-400' : ''
       }`}
     >
@@ -248,8 +247,7 @@ function GridCell({
 
 // ---------- Grid ----------
 
-const GRID_COLS =
-  'grid grid-cols-[190px_repeat(7,minmax(180px,1fr))_minmax(190px,1fr)] min-w-[1690px]'
+const GRID_COLS = 'grid grid-cols-[190px_repeat(7,minmax(180px,1fr))] min-w-[1450px]'
 
 function WeekGridSkeleton() {
   return (
@@ -292,8 +290,8 @@ function CompanyRow({
     0,
   )
 
-  const cellFor = (date: string | null, tasks: Task[], isBacklog: boolean) => {
-    const key = `${row.company.id}:${date ?? 'backlog'}`
+  const cellFor = (date: string, tasks: Task[]) => {
+    const key = `${row.company.id}:${date}`
     const target: CellTarget = { companyId: row.company.id, companyName: row.company.name, date }
     return (
       <GridCell
@@ -301,7 +299,6 @@ function CompanyRow({
         target={target}
         tasks={tasks}
         isToday={date === today}
-        isBacklog={isBacklog}
         hasDrag={dragTask !== null}
         isDragOver={overCellKey === key}
         onDragOver={() => setOverCellKey(key)}
@@ -318,7 +315,7 @@ function CompanyRow({
   }
 
   return (
-    <div className={`${GRID_COLS} group/row`}>
+    <div className={`${GRID_COLS} group/row grow`}>
       {/* Sticky company cell */}
       <div className="sticky left-0 z-10 flex items-center gap-2.5 border-t border-slate-100 bg-white p-3">
         <div
@@ -334,8 +331,7 @@ function CompanyRow({
           </p>
         </div>
       </div>
-      {days.map((day, i) => cellFor(day, row.tasks[DAY_KEYS[i]] ?? [], false))}
-      {cellFor(null, row.tasks.backlog ?? [], true)}
+      {days.map((day, i) => cellFor(day, row.tasks[DAY_KEYS[i]] ?? []))}
     </div>
   )
 }
@@ -346,19 +342,39 @@ export function WeekPage() {
   const navigate = useNavigate()
   const toast = useToast()
   const [weekStart, setWeekStart] = useState(() => mondayOfWeekYMD())
-  const { data: weekly, isLoading, isFetching, isPlaceholderData } = useWeekly(weekStart)
+  const { data: weekly, isLoading, isFetching, isPlaceholderData, isError, refetch } = useWeekly(weekStart)
   const moveTask = useMoveTask()
 
   const [dragTask, setDragTask] = useState<Task | null>(null)
   const [overCellKey, setOverCellKey] = useState<string | null>(null)
   const [formOpen, setFormOpen] = useState(false)
+  const [companyFilter, setCompanyFilter] = useState('')
   const [formDefaults, setFormDefaults] = useState<
     { companyId?: string; date?: string | null } | undefined
   >(undefined)
+  const weekInputRef = useRef<HTMLInputElement>(null)
 
   const today = todayYMD()
+  const isCurrentWeek = weekStart === mondayOfWeekYMD()
   const days = weekly?.days ?? Array.from({ length: 7 }, (_, i) => addDaysYMD(weekStart, i))
   const endDate = weekly?.endDate ?? addDaysYMD(weekStart, 6)
+
+  const companies = weekly?.data.map((row) => row.company) ?? []
+  const visibleRows = companyFilter
+    ? (weekly?.data.filter((row) => row.company.id === companyFilter) ?? [])
+    : (weekly?.data ?? [])
+
+  const openWeekPicker = () => {
+    const input = weekInputRef.current
+    if (!input) return
+    // showPicker() abre o calendário nativo de forma confiável (clicar no input
+    // sobreposto nem sempre dispara o popup). Fallback para focus em navegadores antigos.
+    if (typeof input.showPicker === 'function') {
+      input.showPicker()
+    } else {
+      input.focus()
+    }
+  }
 
   const handleDrop = (target: CellTarget) => {
     setOverCellKey(null)
@@ -434,7 +450,9 @@ export function WeekPage() {
             <button
               type="button"
               onClick={() => setWeekStart(mondayOfWeekYMD())}
-              className="px-3 py-1.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+              className={`px-3 py-1.5 text-sm font-semibold transition hover:bg-slate-50 ${
+                isCurrentWeek ? 'text-indigo-600' : 'text-slate-700'
+              }`}
             >
               Hoje
             </button>
@@ -447,6 +465,49 @@ export function WeekPage() {
               <ChevronRightIcon className="h-4.5 w-4.5" />
             </button>
           </div>
+          <div className="relative">
+            <button
+              type="button"
+              onClick={openWeekPicker}
+              title="Ir para uma semana específica"
+              className="flex items-center gap-2 rounded-full bg-white py-1.5 pl-3 pr-3.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-slate-900/10 transition hover:bg-slate-50"
+            >
+              <CalendarDaysIcon className="h-4.5 w-4.5 text-slate-500" />
+              <span className="hidden sm:inline">Escolher semana</span>
+            </button>
+            <input
+              ref={weekInputRef}
+              type="date"
+              value={weekStart}
+              onChange={(e) => {
+                if (e.target.value) setWeekStart(mondayOfWeekYMD(e.target.value))
+              }}
+              aria-label="Escolher semana específica"
+              tabIndex={-1}
+              className="pointer-events-none absolute bottom-0 left-0 h-0 w-0 opacity-0"
+            />
+          </div>
+          {companies.length > 0 && (
+            <div className="relative">
+              <select
+                value={companyFilter}
+                onChange={(e) => setCompanyFilter(e.target.value)}
+                aria-label="Filtrar por empresa"
+                className={`cursor-pointer appearance-none rounded-full bg-white py-1.5 pl-9 pr-8 text-sm font-semibold shadow-sm ring-1 ring-slate-900/10 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                  companyFilter ? 'text-indigo-600' : 'text-slate-700'
+                }`}
+              >
+                <option value="">Todas as empresas</option>
+                {companies.map((company) => (
+                  <option key={company.id} value={company.id}>
+                    {company.name}
+                  </option>
+                ))}
+              </select>
+              <BuildingIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+              <ChevronDownIcon className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            </div>
+          )}
           <Button
             onClick={() => {
               setFormDefaults(undefined)
@@ -464,6 +525,15 @@ export function WeekPage() {
       {/* Weekly grid */}
       {isLoading ? (
         <WeekGridSkeleton />
+      ) : isError ? (
+        <div className="rounded-2xl bg-white shadow-sm ring-1 ring-slate-900/[0.06]">
+          <EmptyState
+            icon={AlertIcon}
+            title="Não foi possível carregar a semana"
+            description="Verifique sua conexão e tente novamente."
+            action={<Button onClick={() => refetch()}>Tentar novamente</Button>}
+          />
+        </div>
       ) : weekly && weekly.data.length === 0 ? (
         <div className="rounded-2xl bg-white shadow-sm ring-1 ring-slate-900/[0.06]">
           <EmptyState
@@ -480,15 +550,15 @@ export function WeekPage() {
         </div>
       ) : (
         weekly && (
-          <div className="relative overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-900/[0.06]">
+          <div className="relative flex min-h-[calc(100vh-26rem)] flex-col overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-900/[0.06] lg:min-h-[calc(100vh-17rem)]">
             {/* Thin progress bar while navigating between weeks */}
             {showProgress && (
               <div className="absolute inset-x-0 top-0 z-30 h-0.5 overflow-hidden bg-indigo-100">
                 <div className="h-full animate-progress rounded-full bg-indigo-500" />
               </div>
             )}
-            <div className="overflow-x-auto scrollbar-thin">
-              <div className="pb-1">
+            <div className="flex flex-1 flex-col overflow-x-auto scrollbar-thin">
+              <div className="flex flex-1 flex-col pb-1">
                 {/* Header row */}
                 <div className={GRID_COLS}>
                   <div className="sticky left-0 z-20 bg-white p-3">
@@ -524,16 +594,10 @@ export function WeekPage() {
                       </div>
                     )
                   })}
-                  <div className="flex items-center justify-center gap-1.5 border-l border-slate-100 bg-violet-50/40 p-3">
-                    <InboxIcon className="h-4 w-4 text-violet-500" />
-                    <span className="text-xs font-semibold uppercase tracking-wider text-violet-600">
-                      Backlog
-                    </span>
-                  </div>
                 </div>
 
                 {/* Company rows */}
-                {weekly.data.map((row) => (
+                {visibleRows.map((row) => (
                   <CompanyRow
                     key={row.company.id}
                     row={row}

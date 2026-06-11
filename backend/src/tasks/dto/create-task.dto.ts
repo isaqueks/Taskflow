@@ -1,4 +1,13 @@
-import { IsEnum, IsOptional, IsString, IsUUID, Matches, MinLength, ValidateIf } from 'class-validator';
+import {
+  IsEnum,
+  IsISO8601,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  MinLength,
+  ValidateIf,
+} from 'class-validator';
 import { TaskPriority } from '../task.entity';
 
 export class CreateTaskDto {
@@ -16,6 +25,7 @@ export class CreateTaskDto {
 
   @ValidateIf((dto: CreateTaskDto) => dto.date !== null && dto.date !== '' && dto.date !== undefined)
   @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'A data deve estar no formato YYYY-MM-DD' })
+  @IsISO8601({ strict: true }, { message: 'Data inválida' })
   date?: string | null;
 
   @IsUUID(undefined, { message: 'Empresa inválida' })

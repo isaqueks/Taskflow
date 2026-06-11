@@ -1,4 +1,4 @@
-import { IsEnum, IsIn, IsOptional, IsString, IsUUID, Matches } from 'class-validator';
+import { IsEnum, IsIn, IsISO8601, IsOptional, IsString, IsUUID, Matches } from 'class-validator';
 import { TaskPriority } from '../task.entity';
 
 const YMD_REGEX = /^\d{4}-\d{2}-\d{2}$/;
@@ -18,14 +18,17 @@ export class QueryTasksDto {
 
   @IsOptional()
   @Matches(YMD_REGEX, { message: 'date deve estar no formato YYYY-MM-DD' })
+  @IsISO8601({ strict: true }, { message: 'date inválida' })
   date?: string;
 
   @IsOptional()
   @Matches(YMD_REGEX, { message: 'from deve estar no formato YYYY-MM-DD' })
+  @IsISO8601({ strict: true }, { message: 'from inválida' })
   from?: string;
 
   @IsOptional()
   @Matches(YMD_REGEX, { message: 'to deve estar no formato YYYY-MM-DD' })
+  @IsISO8601({ strict: true }, { message: 'to inválida' })
   to?: string;
 
   @IsOptional()

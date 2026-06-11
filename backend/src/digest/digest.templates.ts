@@ -146,13 +146,21 @@ const companySection = (group: DigestCompanyGroup, frontendUrl: string, withDate
           </tr>
         </table>`;
 
-const layout = (headerDateLabel: string, body: string, frontendUrl: string): string => `<!DOCTYPE html>
+const layout = (
+  headerDateLabel: string,
+  body: string,
+  frontendUrl: string,
+  title: string,
+  preheader: string,
+): string => `<!DOCTYPE html>
 <html lang="pt-BR">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>${escapeHtml(title)}</title>
   </head>
   <body style="margin:0;padding:0;background-color:#f4f5fb;">
+    <span style="display:none;max-height:0;overflow:hidden;mso-hide:all;">${escapeHtml(preheader)}</span>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f4f5fb;">
       <tr>
         <td align="center" style="padding:32px 12px;">
@@ -207,16 +215,16 @@ export const buildAgendaEmail = (params: AgendaEmailParams): RenderedEmail => {
       backlogCount > 0
         ? `Há <strong>${backlogCount}</strong> ${plural(
             backlogCount,
-            'tarefa',
-            'tarefas',
-          )} no backlog esperando por uma data — que tal planejar ${plural(
-            backlogCount,
-            'ela',
-            'alguma',
-          )} para hoje?`
+            'tarefa no backlog esperando por uma data — que tal agendá-la para hoje?',
+            'tarefas no backlog esperando por uma data — que tal agendar uma delas para hoje?',
+          )}`
         : 'Seu backlog também está vazio. Aproveite o descanso!';
+    const headline =
+      totalOverdue > 0
+        ? 'Você não tem tarefas agendadas para hoje, mas há pendências atrasadas abaixo.'
+        : 'Você não tem tarefas agendadas para hoje. Dia livre! 🎉';
     body += `
-        <p style="${FONT}font-size:14px;color:#64748b;margin:0 0 16px;">Você não tem tarefas agendadas para hoje. Dia livre! 🎉</p>
+        <p style="${FONT}font-size:14px;color:#64748b;margin:0 0 16px;">${headline}</p>
         <p style="${FONT}font-size:14px;color:#64748b;margin:0 0 20px;">${backlogNote}</p>`;
   } else {
     body += `
@@ -240,7 +248,15 @@ export const buildAgendaEmail = (params: AgendaEmailParams): RenderedEmail => {
         </table>`;
   }
 
-  return { subject, html: layout(formatLongDatePt(todayYmd), body, frontendUrl) };
+  const preheader =
+    totalToday > 0
+      ? `Você tem ${totalToday} ${plural(totalToday, 'tarefa', 'tarefas')} para hoje${
+          totalOverdue > 0 ? ` e ${totalOverdue} ${plural(totalOverdue, 'atrasada', 'atrasadas')}` : ''
+        }.`
+      : totalOverdue > 0
+        ? `Nenhuma tarefa para hoje, mas ${totalOverdue} ${plural(totalOverdue, 'atrasada precisa', 'atrasadas precisam')} de atenção.`
+        : 'Nenhuma tarefa agendada para hoje.';
+  return { subject, html: layout(formatLongDatePt(todayYmd), body, frontendUrl, subject, preheader) };
 };
 
 export const buildSummaryEmail = (params: SummaryEmailParams): RenderedEmail => {
@@ -248,7 +264,7 @@ export const buildSummaryEmail = (params: SummaryEmailParams): RenderedEmail => 
   const total = groups.reduce((sum, group) => sum + group.tasks.length, 0);
   const subject =
     total > 0
-      ? `✅ Resumo de ontem — ${total} tarefa(s) concluída(s)`
+      ? `✅ Resumo de ontem — ${total} ${plural(total, 'tarefa concluída', 'tarefas concluídas')}`
       : '✅ Resumo de ontem — nenhuma tarefa concluída';
 
   let body = greetingBlock(firstName);
@@ -270,5 +286,9 @@ export const buildSummaryEmail = (params: SummaryEmailParams): RenderedEmail => 
         ${groups.map((group) => companySection(group, frontendUrl)).join('')}`;
   }
 
-  return { subject, html: layout(formatLongDatePt(todayYmd), body, frontendUrl) };
+  const preheader =
+    total > 0
+      ? `Ontem você concluiu ${total} ${plural(total, 'tarefa', 'tarefas')}. Excelente trabalho!`
+      : 'Nenhuma tarefa concluída ontem. Hoje é um novo dia!';
+  return { subject, html: layout(formatLongDatePt(todayYmd), body, frontendUrl, subject, preheader) };
 };

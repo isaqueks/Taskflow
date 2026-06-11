@@ -10,7 +10,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
-import { Repository } from 'typeorm';
+import { QueryFailedError, Repository } from 'typeorm';
 import { User } from '../users/user.entity';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
@@ -56,15 +56,22 @@ export class AuthService {
       throw new ConflictException('Este e-mail já está em uso');
     }
 
-    const user = await this.usersRepository.save(
-      this.usersRepository.create({
-        name: dto.name.trim(),
-        email,
-        password: await bcrypt.hash(dto.password, BCRYPT_ROUNDS),
-      }),
-    );
-
-    return this.buildAuthResponse(user);
+    try {
+      const user = await this.usersRepository.save(
+        this.usersRepository.create({
+          name: dto.name.trim(),
+          email,
+          password: await bcrypt.hash(dto.password, BCRYPT_ROUNDS),
+        }),
+      );
+      return this.buildAuthResponse(user);
+    } catch (error) {
+      // Corrida entre a checagem acima e o INSERT: índice único do e-mail (23505)
+      if (error instanceof QueryFailedError && (error.driverError as { code?: string }).code === '23505') {
+        throw new ConflictException('Este e-mail já está em uso');
+      }
+      throw error;
+    }
   }
 
   async login(dto: LoginDto): Promise<AuthResponse> {
