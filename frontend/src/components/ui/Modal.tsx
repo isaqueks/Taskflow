@@ -24,7 +24,7 @@ export function Modal({ open, onClose, title, children, size = 'max-w-lg' }: Mod
           leaveFrom="opacity-100"
           leaveTo="opacity-0"
         >
-          <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-[2px]" aria-hidden="true" />
+          <div className="fixed inset-0 bg-slate-950/50" aria-hidden="true" />
         </TransitionChild>
 
         <div className="fixed inset-0 overflow-y-auto scrollbar-thin">

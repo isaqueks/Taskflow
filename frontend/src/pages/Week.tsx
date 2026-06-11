@@ -136,7 +136,7 @@ function WeekTaskCard({
       }}
       onDragEnd={onDragEnd}
       onClick={openDrawer}
-      className={`group/card cursor-grab rounded-lg border-l-[3px] bg-white p-2 shadow-sm ring-1 ring-slate-900/[0.06] transition-all hover:shadow-md active:cursor-grabbing ${meta.border} ${
+      className={`group/card cursor-grab rounded-lg border-l-[3px] bg-white p-2 shadow-sm ring-1 ring-slate-900/[0.06] transition-shadow duration-150 hover:shadow-md active:cursor-grabbing ${meta.border} ${
         isDragging ? 'opacity-40' : ''
       } ${task.completed ? 'opacity-60' : ''}`}
     >

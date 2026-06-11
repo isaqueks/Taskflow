@@ -146,7 +146,7 @@ export function Layout() {
       </Transition>
 
       {/* Mobile topbar */}
-      <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-slate-900/[0.06] bg-white/80 px-4 backdrop-blur lg:hidden">
+      <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-slate-900/[0.06] bg-white/95 px-4 lg:hidden">
         <button
           type="button"
           onClick={() => setMobileOpen(true)}
