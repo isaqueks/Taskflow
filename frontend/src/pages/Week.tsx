@@ -135,7 +135,10 @@ function WeekTaskCard({
         onDragStart()
       }}
       onDragEnd={onDragEnd}
-      onClick={openDrawer}
+      onClick={(e) => {
+        e.stopPropagation()
+        openDrawer()
+      }}
       className={`group/card cursor-grab rounded-lg border-l-[3px] bg-white p-2 shadow-sm ring-1 ring-slate-900/[0.06] transition-shadow duration-150 hover:shadow-md active:cursor-grabbing ${meta.border} ${
         isDragging ? 'opacity-40' : ''
       } ${task.completed ? 'opacity-60' : ''}`}
@@ -216,7 +219,11 @@ function GridCell({
         e.preventDefault()
         onDrop()
       }}
-      className={`group/cell relative min-h-[132px] border-l border-t border-slate-100 p-1.5 transition-colors ${baseBg} ${
+      onClick={() => {
+        if (hasDrag) return
+        onQuickAdd()
+      }}
+      className={`group/cell relative min-h-[132px] cursor-pointer border-l border-t border-slate-100 p-1.5 transition-colors ${baseBg} ${
         isDragOver ? 'bg-indigo-50 outline-dashed outline-2 -outline-offset-2 outline-indigo-400' : ''
       }`}
     >
@@ -230,16 +237,24 @@ function GridCell({
             onDragEnd={onTaskDragEnd}
           />
         ))}
+        {tasks.length > 0 && !hasDrag && (
+          // Sem onClick próprio: o clique borbulha para a célula, que já dispara o quick add.
+          <button
+            type="button"
+            aria-label={`Nova tarefa para ${target.companyName}`}
+            className="hidden items-center justify-center rounded-lg border border-dashed border-transparent py-1 text-slate-300 opacity-0 transition-all hover:border-indigo-200 hover:bg-white hover:text-indigo-500 hover:shadow-sm group-hover/cell:opacity-100 lg:flex"
+          >
+            <PlusIcon className="h-4 w-4" />
+          </button>
+        )}
       </div>
       {tasks.length === 0 && !hasDrag && (
-        <button
-          type="button"
-          onClick={onQuickAdd}
-          aria-label={`Nova tarefa para ${target.companyName}`}
-          className="absolute inset-1.5 hidden items-center justify-center rounded-lg text-slate-300 opacity-0 transition-all hover:bg-white hover:text-indigo-500 hover:shadow-sm hover:ring-1 hover:ring-indigo-200 group-hover/cell:opacity-100 lg:flex"
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-1.5 hidden items-center justify-center rounded-lg text-slate-300 opacity-0 transition-all group-hover/cell:bg-white group-hover/cell:text-indigo-500 group-hover/cell:opacity-100 group-hover/cell:shadow-sm group-hover/cell:ring-1 group-hover/cell:ring-indigo-200 lg:flex"
         >
           <PlusIcon className="h-5 w-5" />
-        </button>
+        </div>
       )}
     </div>
   )
